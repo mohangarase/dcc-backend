@@ -5,6 +5,7 @@ const Category = require('../models/Category');
 const Quiz = require('../models/Quiz');
 const Question = require('../models/Question');
 const Announcement = require('../models/Announcement');
+const TypingParagraph = require('../models/TypingParagraph');
 
 const DEFAULT_CATEGORIES = [
   { name: 'Computer Fundamentals', slug: 'computer-fundamentals', description: 'Basics of computers, memory, I/O devices & OS', icon: 'computer', colorHex: '#4F46E5', order: 1 },
@@ -19,7 +20,7 @@ const DEFAULT_CATEGORIES = [
 
 async function ensureSeedData() {
   // 1. Ensure default admin user
-  let admin = await User.findOne({ role: 'admin' });
+  let admin = await User.findOne({ mobile: env.adminMobile });
   if (!admin) {
     const passwordHash = await bcrypt.hash(env.adminPassword, 12);
     admin = await User.create({
@@ -122,6 +123,74 @@ async function ensureSeedData() {
       isActive: true,
       createdBy: admin._id,
     });
+  }
+
+  const existingEnglish = await TypingParagraph.countDocuments({ language: 'english' });
+  if (existingEnglish === 0) {
+    await TypingParagraph.create([
+      {
+        title: 'Computer Fundamentals & Digital Skills',
+        language: 'english',
+        difficulty: 'easy',
+        category: 'Computer Basics',
+        content:
+          'Computers have become an essential part of modern education and office administration. Learning accurate touch typing improves both speed and confidence when preparing documents, spreadsheets, and emails. Regular practice helps reduce mistakes and builds strong muscle memory for every key on the keyboard.',
+        createdBy: admin._id,
+      },
+      {
+        title: 'Microsoft Office Productivity Suite',
+        language: 'english',
+        difficulty: 'medium',
+        category: 'MS Office',
+        content:
+          'Office productivity tools such as Word, Excel, and PowerPoint empower students and professionals to organize information clearly. In Word, clean formatting and keyboard shortcuts save valuable time. In Excel, formulas and pivot tables turn raw numbers into actionable insights for business decisions.',
+        createdBy: admin._id,
+      },
+      {
+        title: 'Internet Safety and Cloud Collaboration',
+        language: 'english',
+        difficulty: 'hard',
+        category: 'Networking & Security',
+        content:
+          'Cloud computing enables teams to collaborate on shared files from anywhere across the globe while maintaining version history and access controls. However, strong cyber hygiene remains critical: always verify HTTPS certificates, enable two-factor authentication, avoid suspicious links, and update passwords regularly.',
+        createdBy: admin._id,
+      },
+    ]);
+    console.log('[Seed] Created 3 default English typing practice paragraphs');
+  }
+
+  const existingHindi = await TypingParagraph.countDocuments({ language: 'hindi' });
+  if (existingHindi === 0) {
+    await TypingParagraph.create([
+      {
+        title: 'कंप्यूटर शिक्षा और टाइपिंग का महत्व',
+        language: 'hindi',
+        difficulty: 'easy',
+        category: 'Computer Basics',
+        content:
+          'आज के आधुनिक युग में कंप्यूटर शिक्षा हर छात्र के लिए अत्यंत आवश्यक हो गई है। नियमित हिंदी टाइपिंग अभ्यास से आपकी गति और सटीकता दोनों में तेजी से सुधार होता है। सरकारी और निजी कार्यालयों में कुशल टाइपिंग जानने वाले छात्रों को हमेशा प्राथमिकता दी जाती है।',
+        createdBy: admin._id,
+      },
+      {
+        title: 'डिजिटल इंडिया और इंटरनेट सुरक्षा',
+        language: 'hindi',
+        difficulty: 'medium',
+        category: 'Internet & Safety',
+        content:
+          'डिजिटल तकनीक ने शिक्षा, बैंकिंग और व्यापार के तरीकों को पूरी तरह बदल दिया है। ऑनलाइन सेवाओं का उपयोग करते समय हमें हमेशा मजबूत पासवर्ड रखना चाहिए और किसी भी अनजान लिंक पर क्लिक करने से बचना चाहिए। सुरक्षित इंटरनेट उपयोग हर जागरूक नागरिक की जिम्मेदारी है।',
+        createdBy: admin._id,
+      },
+      {
+        title: 'एमएस ऑफिस और डेटा प्रबंधन',
+        language: 'hindi',
+        difficulty: 'hard',
+        category: 'MS Office',
+        content:
+          'कार्यालय प्रबंधन में माइक्रोसॉफ्ट वर्ड, एक्सेल और पावरपॉइंट सबसे अधिक उपयोग किए जाने वाले सॉफ्टवेयर हैं। वर्ड में पत्र और रिपोर्ट तैयार किए जाते हैं, जबकि एक्सेल में फॉर्मूला और चार्ट की सहायता से बड़े डेटा का सटीक विश्लेषण आसानी से किया जा सकता है।',
+        createdBy: admin._id,
+      },
+    ]);
+    console.log('[Seed] Created 3 default Hindi typing practice paragraphs');
   }
 }
 

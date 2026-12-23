@@ -9,12 +9,19 @@ const QuizAttempt = require('../models/QuizAttempt');
 const Result = require('../models/Result');
 const StudyMaterial = require('../models/StudyMaterial');
 const Announcement = require('../models/Announcement');
+const TypingParagraph = require('../models/TypingParagraph');
+const TypingResult = require('../models/TypingResult');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { syncQuizTotals } = require('../services/scoring.service');
 const { notifyAllActiveStudents } = require('../services/notification.service');
-const { buildResultsCsv, buildResultsExcelBuffer } = require('../services/export.service');
+const {
+  buildResultsCsv,
+  buildResultsExcelBuffer,
+  buildTypingResultsCsv,
+  buildTypingResultsExcelBuffer,
+} = require('../services/export.service');
 const { uploadsRoot } = require('../config/multer');
 
 function safeRemoveFile(fileUrl) {
@@ -668,6 +675,114 @@ const deleteAnnouncement = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { message: 'Announcement deleted successfully' });
 });
 
+// ==================== TYPING PRACTICE & REPORTS ====================
+const listTypingParagraphs = asyncHandler(async (_req, res) => {
+  const paragraphs = await TypingParagraph.find().sort({ createdAt: -1 }).lean();
+  return ApiResponse.success(res, { data: paragraphs });
+});
+
+const createTypingParagraph = asyncHandler(async (req, res) => {
+  const { title, content, difficulty, language, category, isActive } = req.body;
+  const paragraph = await TypingParagraph.create({
+    title: title.trim(),
+    content: content.trim(),
+    difficulty: difficulty || 'medium',
+    language: language || 'english',
+    category: category?.trim() || 'General',
+    isActive: isActive !== undefined ? Boolean(isActive) : true,
+    createdBy: req.user.id,
+  });
+
+  return ApiResponse.success(res, {
+    statusCode: 201,
+    message: 'Typing paragraph created successfully',
+    data: paragraph,
+  });
+});
+
+const updateTypingParagraph = asyncHandler(async (req, res) => {
+  const paragraph = await TypingParagraph.findById(req.params.id);
+  if (!paragraph) {
+    throw new ApiError(404, 'Typing paragraph not found');
+  }
+
+  const { title, content, difficulty, language, category, isActive } = req.body;
+  if (title !== undefined) paragraph.title = title.trim();
+  if (content !== undefined) paragraph.content = content.trim();
+  if (difficulty !== undefined) paragraph.difficulty = difficulty;
+  if (language !== undefined) paragraph.language = language;
+  if (category !== undefined) paragraph.category = category.trim();
+  if (isActive !== undefined) paragraph.isActive = Boolean(isActive);
+
+  await paragraph.save();
+  return ApiResponse.success(res, {
+    message: 'Typing paragraph updated successfully',
+    data: paragraph,
+  });
+});
+
+const deleteTypingParagraph = asyncHandler(async (req, res) => {
+  const deleted = await TypingParagraph.findByIdAndDelete(req.params.id);
+  if (!deleted) {
+    throw new ApiError(404, 'Typing paragraph not found');
+  }
+  await TypingResult.deleteMany({ paragraphId: deleted._id });
+  return ApiResponse.success(res, { message: 'Typing paragraph deleted successfully' });
+});
+
+async function queryFilteredTypingResults({ search, paragraphId, durationMinutes, language }) {
+  const filter = {};
+  if (paragraphId) filter.paragraphId = paragraphId;
+  if (durationMinutes) filter.durationMinutes = Number(durationMinutes);
+
+  let results = await TypingResult.find(filter)
+    .populate('studentId', 'fullName mobile')
+    .populate('paragraphId', 'title language difficulty category')
+    .sort({ submittedAt: -1 })
+    .lean();
+
+  if (language) {
+    results = results.filter((r) => (r.paragraphId?.language || 'english') === language);
+  }
+
+  if (search && search.trim()) {
+    const q = search.trim().toLowerCase();
+    results = results.filter(
+      (r) =>
+        r.studentId?.fullName?.toLowerCase().includes(q) ||
+        r.studentId?.mobile?.includes(q) ||
+        r.paragraphId?.title?.toLowerCase().includes(q)
+    );
+  }
+
+  return results;
+}
+
+const listTypingResults = asyncHandler(async (req, res) => {
+  const results = await queryFilteredTypingResults(req.query);
+  return ApiResponse.success(res, { data: results });
+});
+
+const exportTypingResults = asyncHandler(async (req, res) => {
+  const format = (req.query.format || 'csv').toLowerCase();
+  const results = await queryFilteredTypingResults(req.query);
+
+  if (format === 'xlsx' || format === 'excel') {
+    const buffer = await buildTypingResultsExcelBuffer(results);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', 'attachment; filename="dcc-typing-reports.xlsx"');
+    return res.send(Buffer.from(buffer));
+  }
+
+  const csv = buildTypingResultsCsv(results);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="dcc-typing-reports.csv"');
+  return res.send(csv);
+});
+
 module.exports = {
   getAdminDashboard,
   listStudents,
@@ -697,4 +812,10 @@ module.exports = {
   createAnnouncement,
   updateAnnouncement,
   deleteAnnouncement,
+  listTypingParagraphs,
+  createTypingParagraph,
+  updateTypingParagraph,
+  deleteTypingParagraph,
+  listTypingResults,
+  exportTypingResults,
 };

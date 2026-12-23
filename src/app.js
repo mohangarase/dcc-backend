@@ -15,6 +15,7 @@ const resultRoutes = require('./routes/result.routes');
 const materialRoutes = require('./routes/material.routes');
 const announcementRoutes = require('./routes/announcement.routes');
 const notificationRoutes = require('./routes/notification.routes');
+const typingRoutes = require('./routes/typing.routes');
 const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
@@ -71,6 +72,7 @@ app.use('/api/results', resultRoutes);
 app.use('/api/study-materials', materialRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/typing', typingRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);

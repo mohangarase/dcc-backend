@@ -19,7 +19,7 @@ router.post(
   '/students',
   [
     body('fullName').trim().isLength({ min: 2, max: 80 }).withMessage('Full name must be 2-80 characters'),
-    body('mobile').trim().matches(/^[6-9]\d{9}$/).withMessage('Valid 10-digit mobile number required'),
+    body('mobile').trim().matches(/^\d{10}$/).withMessage('Valid 10-digit mobile number required'),
     body('password').isLength({ min: 6, max: 64 }).withMessage('Password must be at least 6 characters'),
   ],
   validateRequest,
@@ -112,5 +112,24 @@ router.post(
 );
 router.put('/announcements/:id', adminController.updateAnnouncement);
 router.delete('/announcements/:id', adminController.deleteAnnouncement);
+
+// Typing Practice & Reports
+router.get('/typing/paragraphs', adminController.listTypingParagraphs);
+router.post(
+  '/typing/paragraphs',
+  [
+    body('title').trim().notEmpty().withMessage('Paragraph title is required'),
+    body('content')
+      .trim()
+      .isLength({ min: 50 })
+      .withMessage('Paragraph content must be at least 50 characters'),
+  ],
+  validateRequest,
+  adminController.createTypingParagraph
+);
+router.put('/typing/paragraphs/:id', adminController.updateTypingParagraph);
+router.delete('/typing/paragraphs/:id', adminController.deleteTypingParagraph);
+router.get('/typing/results', adminController.listTypingResults);
+router.get('/typing/results/export', adminController.exportTypingResults);
 
 module.exports = router;

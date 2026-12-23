@@ -2,8 +2,8 @@ const { body } = require('express-validator');
 
 const mobileValidator = body('mobile')
   .trim()
-  .matches(/^[6-9]\d{9}$/)
-  .withMessage('Enter a valid 10-digit Indian mobile number');
+  .matches(/^\d{10}$/)
+  .withMessage('Enter a valid 10-digit mobile number');
 
 const registerValidator = [
   body('fullName')

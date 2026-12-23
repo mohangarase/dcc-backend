@@ -14,7 +14,7 @@ const userSchema = new mongoose.Schema(
       required: [true, 'Mobile number is required'],
       unique: true,
       trim: true,
-      match: [/^[6-9]\d{9}$/, 'Please provide a valid 10-digit mobile number'],
+      match: [/^\d{10}$/, 'Please provide a valid 10-digit mobile number'],
     },
     passwordHash: {
       type: String,

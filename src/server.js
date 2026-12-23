@@ -10,7 +10,7 @@ async function startServer() {
     await connectDB();
     await ensureSeedData();
 
-    server = app.listen(env.port, () => {
+    server = app.listen(env.port, '0.0.0.0', () => {
       console.log(`[Server] DCC Backend API running at http://localhost:${env.port}`);
     });
   } catch (error) {

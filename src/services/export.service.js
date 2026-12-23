@@ -104,4 +104,98 @@ async function buildResultsExcelBuffer(results) {
   return workbook.xlsx.writeBuffer();
 }
 
-module.exports = { buildResultsCsv, buildResultsExcelBuffer };
+function buildTypingResultsCsv(results) {
+  const headers = [
+    'Student Name',
+    'Mobile',
+    'Paragraph Title',
+    'Language',
+    'Duration (Min)',
+    'Time Taken',
+    'Gross WPM',
+    'Net WPM',
+    'Accuracy (%)',
+    'Total Typed',
+    'Correct Chars',
+    'Total Mistakes',
+    'Backspaces',
+    'Submitted At',
+  ];
+
+  const lines = [headers.map(escapeCsv).join(',')];
+
+  for (const r of results) {
+    const row = [
+      r.studentId?.fullName || 'Unknown',
+      r.studentId?.mobile || '',
+      r.paragraphId?.title || 'Paragraph',
+      (r.paragraphId?.language || 'english').toUpperCase(),
+      r.durationMinutes,
+      formatDuration(r.timeTakenSeconds || 0),
+      r.grossWpm,
+      r.netWpm,
+      r.accuracy,
+      r.totalTypedChars,
+      r.correctChars,
+      r.totalMistakes,
+      r.backspaceCount,
+      r.submittedAt ? new Date(r.submittedAt).toISOString() : '',
+    ];
+    lines.push(row.map(escapeCsv).join(','));
+  }
+
+  return lines.join('\r\n');
+}
+
+async function buildTypingResultsExcelBuffer(results) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Dakshita Computer Center (DCC)';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Typing Reports');
+  sheet.columns = [
+    { header: 'Student Name', key: 'studentName', width: 22 },
+    { header: 'Mobile', key: 'mobile', width: 14 },
+    { header: 'Paragraph', key: 'paragraphTitle', width: 30 },
+    { header: 'Language', key: 'language', width: 12 },
+    { header: 'Duration (Min)', key: 'durationMinutes', width: 14 },
+    { header: 'Time Taken', key: 'timeTaken', width: 13 },
+    { header: 'Gross WPM', key: 'grossWpm', width: 12 },
+    { header: 'Net WPM', key: 'netWpm', width: 12 },
+    { header: 'Accuracy (%)', key: 'accuracy', width: 14 },
+    { header: 'Typed Chars', key: 'totalTypedChars', width: 13 },
+    { header: 'Correct Chars', key: 'correctChars', width: 14 },
+    { header: 'Mistakes', key: 'totalMistakes', width: 11 },
+    { header: 'Backspaces', key: 'backspaceCount', width: 12 },
+    { header: 'Submitted At', key: 'submittedAt', width: 22 },
+  ];
+  sheet.getRow(1).font = { bold: true };
+
+  for (const r of results) {
+    sheet.addRow({
+      studentName: r.studentId?.fullName || 'Unknown',
+      mobile: r.studentId?.mobile || '',
+      paragraphTitle: r.paragraphId?.title || 'Paragraph',
+      language: (r.paragraphId?.language || 'english').toUpperCase(),
+      durationMinutes: r.durationMinutes,
+      timeTaken: formatDuration(r.timeTakenSeconds || 0),
+      grossWpm: r.grossWpm,
+      netWpm: r.netWpm,
+      accuracy: r.accuracy,
+      totalTypedChars: r.totalTypedChars,
+      correctChars: r.correctChars,
+      totalMistakes: r.totalMistakes,
+      backspaceCount: r.backspaceCount,
+      submittedAt: r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-IN') : '',
+    });
+  }
+
+  return workbook.xlsx.writeBuffer();
+}
+
+module.exports = {
+  buildResultsCsv,
+  buildResultsExcelBuffer,
+  buildTypingResultsCsv,
+  buildTypingResultsExcelBuffer,
+};
