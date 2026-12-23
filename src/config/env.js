@@ -10,7 +10,10 @@ const env = {
   useInMemoryDb: process.env.USE_IN_MEMORY_DB === 'true',
   jwtSecret: process.env.JWT_SECRET || 'dcc_dev_jwt_secret_key_change_in_prod',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000')
+  corsOrigins: (
+    process.env.CORS_ORIGIN ||
+    'http://localhost:5173,http://localhost:5174,https://dhakshita-computer-center.vercel.app,https://dhakshita-computer-center-admin.vercel.app'
+  )
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),

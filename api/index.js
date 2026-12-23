@@ -4,6 +4,15 @@ const app = require('../src/app');
 
 let initPromise = null;
 
+function applyCorsHeaders(req, res) {
+  const origin = req.headers.origin || '*';
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+}
+
 async function ensureInitialized() {
   if (!initPromise) {
     initPromise = (async () => {
@@ -18,6 +27,12 @@ async function ensureInitialized() {
 }
 
 module.exports = async function handler(req, res) {
+  applyCorsHeaders(req, res);
+
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+
   try {
     await ensureInitialized();
     return app(req, res);

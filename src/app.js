@@ -28,10 +28,13 @@ app.use(
 app.use(
   cors({
     origin: (origin, callback) => {
+      const isAllowedVercel =
+        origin && /^https:\/\/(dhakshita-computer-center|dcc-)[\w-]*\.vercel\.app$/i.test(origin);
       if (
         !origin ||
         env.corsOrigins.includes('*') ||
         env.corsOrigins.includes(origin) ||
+        isAllowedVercel ||
         env.nodeEnv === 'development'
       ) {
         return callback(null, true);
