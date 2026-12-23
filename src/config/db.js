@@ -1,0 +1,34 @@
+const mongoose = require('mongoose');
+const env = require('./env');
+
+let memoryServer = null;
+
+/**
+ * Connect to MongoDB using MONGODB_URI, or start an in-memory MongoDB instance
+ * when USE_IN_MEMORY_DB=true in non-production environments.
+ */
+async function connectDB() {
+  mongoose.set('strictQuery', true);
+
+  let uri = env.mongodbUri;
+
+  if (env.useInMemoryDb && env.nodeEnv !== 'production') {
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    memoryServer = await MongoMemoryServer.create();
+    uri = memoryServer.getUri('dcc_db');
+    console.log(`[DB] Running local in-memory MongoDB instance at ${uri}`);
+  }
+
+  await mongoose.connect(uri);
+  console.log(`[DB] MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
+}
+
+async function disconnectDB() {
+  await mongoose.disconnect();
+  if (memoryServer) {
+    await memoryServer.stop();
+    memoryServer = null;
+  }
+}
+
+module.exports = { connectDB, disconnectDB };

@@ -1,0 +1,116 @@
+const express = require('express');
+const { body } = require('express-validator');
+const adminController = require('../controllers/admin.controller');
+const verifyJWT = require('../middlewares/auth.middleware');
+const requireRole = require('../middlewares/role.middleware');
+const validateRequest = require('../middlewares/validate.middleware');
+const { uploadMaterialPdf } = require('../config/multer');
+
+const router = express.Router();
+
+router.use(verifyJWT, requireRole('admin'));
+
+// Dashboard
+router.get('/dashboard', adminController.getAdminDashboard);
+
+// Students
+router.get('/students', adminController.listStudents);
+router.post(
+  '/students',
+  [
+    body('fullName').trim().isLength({ min: 2, max: 80 }).withMessage('Full name must be 2-80 characters'),
+    body('mobile').trim().matches(/^[6-9]\d{9}$/).withMessage('Valid 10-digit mobile number required'),
+    body('password').isLength({ min: 6, max: 64 }).withMessage('Password must be at least 6 characters'),
+  ],
+  validateRequest,
+  adminController.createStudent
+);
+router.get('/students/:id', adminController.getStudentDetails);
+router.patch(
+  '/students/:id/status',
+  [body('isActive').isBoolean().withMessage('isActive must be a boolean')],
+  validateRequest,
+  adminController.updateStudentStatus
+);
+
+// Categories
+router.get('/categories', adminController.listCategories);
+router.post(
+  '/categories',
+  [body('name').trim().notEmpty().withMessage('Category name is required')],
+  validateRequest,
+  adminController.createCategory
+);
+router.put('/categories/:id', adminController.updateCategory);
+router.delete('/categories/:id', adminController.deleteCategory);
+
+// Quizzes
+router.get('/quizzes', adminController.listQuizzes);
+router.post(
+  '/quizzes',
+  [
+    body('title').trim().notEmpty().withMessage('Quiz title is required'),
+    body('description').trim().notEmpty().withMessage('Quiz description is required'),
+    body('categoryId').notEmpty().withMessage('Category is required'),
+    body('durationMinutes').isInt({ min: 1, max: 180 }).withMessage('Duration must be 1–180 minutes'),
+    body('passingMarks').isInt({ min: 0 }).withMessage('Passing marks must be 0 or greater'),
+  ],
+  validateRequest,
+  adminController.createQuiz
+);
+router.put('/quizzes/:id', adminController.updateQuiz);
+router.patch('/quizzes/:id/publish', adminController.togglePublishQuiz);
+router.delete('/quizzes/:id', adminController.deleteQuiz);
+
+// Questions
+router.get('/quizzes/:id/questions', adminController.listQuizQuestions);
+router.post(
+  '/quizzes/:id/questions',
+  [
+    body('questionText').trim().notEmpty().withMessage('Question text is required'),
+    body('options').isArray({ min: 4, max: 4 }).withMessage('Exactly 4 options are required'),
+    body('correctOptionIndex')
+      .isInt({ min: 0, max: 3 })
+      .withMessage('correctOptionIndex must be between 0 and 3'),
+    body('marks').optional().isInt({ min: 1 }).withMessage('Marks must be at least 1'),
+  ],
+  validateRequest,
+  adminController.addQuestion
+);
+router.put('/quizzes/:id/questions/:questionId', adminController.updateQuestion);
+router.delete('/quizzes/:id/questions/:questionId', adminController.deleteQuestion);
+
+// Results & Export
+router.get('/results', adminController.listResults);
+router.get('/results/export', adminController.exportResults);
+
+// Study Materials
+router.get('/study-materials', adminController.listStudyMaterials);
+router.post(
+  '/study-materials',
+  uploadMaterialPdf.single('file'),
+  [
+    body('title').trim().notEmpty().withMessage('Material title is required'),
+    body('categoryId').notEmpty().withMessage('Category is required'),
+  ],
+  validateRequest,
+  adminController.createStudyMaterial
+);
+router.put('/study-materials/:id', uploadMaterialPdf.single('file'), adminController.updateStudyMaterial);
+router.delete('/study-materials/:id', adminController.deleteStudyMaterial);
+
+// Announcements
+router.get('/announcements', adminController.listAnnouncements);
+router.post(
+  '/announcements',
+  [
+    body('title').trim().notEmpty().withMessage('Announcement title is required'),
+    body('message').trim().notEmpty().withMessage('Announcement message is required'),
+  ],
+  validateRequest,
+  adminController.createAnnouncement
+);
+router.put('/announcements/:id', adminController.updateAnnouncement);
+router.delete('/announcements/:id', adminController.deleteAnnouncement);
+
+module.exports = router;

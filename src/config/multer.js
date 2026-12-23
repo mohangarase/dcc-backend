@@ -1,0 +1,52 @@
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const ApiError = require('../utils/ApiError');
+
+const uploadsRoot = path.resolve(__dirname, '../../uploads');
+const materialsDir = path.join(uploadsRoot, 'materials');
+const avatarsDir = path.join(uploadsRoot, 'avatars');
+
+[materialsDir, avatarsDir].forEach((dir) => {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+});
+
+function createDiskStorage(targetDir, prefix) {
+  return multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, targetDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+      cb(null, `${prefix}-${uniqueSuffix}${ext}`);
+    },
+  });
+}
+
+const uploadMaterialPdf = multer({
+  storage: createDiskStorage(materialsDir, 'material'),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (file.mimetype === 'application/pdf' || ext === '.pdf') {
+      return cb(null, true);
+    }
+    return cb(new ApiError(400, 'Only PDF files are allowed for study materials'));
+  },
+});
+
+const uploadAvatarImage = multer({
+  storage: createDiskStorage(avatarsDir, 'avatar'),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (allowedMimes.includes(file.mimetype) || ['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+      return cb(null, true);
+    }
+    return cb(new ApiError(400, 'Only JPG, PNG, or WEBP images are allowed'));
+  },
+});
+
+module.exports = { uploadMaterialPdf, uploadAvatarImage, uploadsRoot };
