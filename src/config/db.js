@@ -30,7 +30,9 @@ async function connectDB() {
       console.log(`[DB] Running local in-memory MongoDB instance at ${uri}`);
     }
 
-    await mongoose.connect(uri);
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 5000,
+    });
     console.log(`[DB] MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
     return mongoose.connection;
   })();

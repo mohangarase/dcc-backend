@@ -18,6 +18,15 @@ async function ensureInitialized() {
 }
 
 module.exports = async function handler(req, res) {
-  await ensureInitialized();
-  return app(req, res);
+  try {
+    await ensureInitialized();
+    return app(req, res);
+  } catch (err) {
+    console.error('[Vercel] Initialization error:', err.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Database connection failed. Verify MONGODB_URI and MongoDB Atlas Network Access (0.0.0.0/0).',
+      error: err.message,
+    });
+  }
 };
