@@ -1,9 +1,13 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const ApiError = require('../utils/ApiError');
 
-const uploadsRoot = path.resolve(__dirname, '../../uploads');
+const isServerless = Boolean(process.env.VERCEL);
+const uploadsRoot = isServerless
+  ? path.join(os.tmpdir(), 'dcc-uploads')
+  : path.resolve(__dirname, '../../uploads');
 const materialsDir = path.join(uploadsRoot, 'materials');
 const avatarsDir = path.join(uploadsRoot, 'avatars');
 

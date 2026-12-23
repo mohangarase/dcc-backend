@@ -27,7 +27,12 @@ app.use(
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || env.corsOrigins.includes(origin) || env.nodeEnv === 'development') {
+      if (
+        !origin ||
+        env.corsOrigins.includes('*') ||
+        env.corsOrigins.includes(origin) ||
+        env.nodeEnv === 'development'
+      ) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
@@ -40,6 +45,14 @@ app.use(express.urlencoded({ extended: true }));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 
 app.use('/uploads', express.static(uploadsRoot));
+
+app.get('/', (_req, res) => {
+  res.json({
+    success: true,
+    service: 'DCC Backend API',
+    health: '/api/health',
+  });
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({
