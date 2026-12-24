@@ -1,6 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const adminController = require('../controllers/admin.controller');
+const liveSessionController = require('../controllers/liveSession.controller');
 const verifyJWT = require('../middlewares/auth.middleware');
 const requireRole = require('../middlewares/role.middleware');
 const validateRequest = require('../middlewares/validate.middleware');
@@ -131,5 +132,17 @@ router.put('/typing/paragraphs/:id', adminController.updateTypingParagraph);
 router.delete('/typing/paragraphs/:id', adminController.deleteTypingParagraph);
 router.get('/typing/results', adminController.listTypingResults);
 router.get('/typing/results/export', adminController.exportTypingResults);
+
+// Live Classroom (WebRTC)
+router.get('/live-sessions', liveSessionController.listAdminLiveSessions);
+router.post(
+  '/live-sessions/start',
+  [body('title').optional().trim().isLength({ min: 2, max: 140 }).withMessage('Title must be 2-140 characters')],
+  validateRequest,
+  liveSessionController.startLiveSession
+);
+router.post('/live-sessions/:id/stop', liveSessionController.stopLiveSession);
+router.patch('/live-sessions/:id/media-state', liveSessionController.updateMediaState);
+router.get('/live-sessions/:id/participants', liveSessionController.getSessionParticipants);
 
 module.exports = router;
