@@ -112,6 +112,27 @@ exports.stopLiveSession = asyncHandler(async (req, res) => {
   });
 });
 
+exports.deleteLiveSession = asyncHandler(async (req, res) => {
+  const session = await LiveSession.findById(req.params.id);
+  if (!session) {
+    throw new ApiError(404, 'Live session not found');
+  }
+
+  if (session.status === 'live') {
+    emitToSession(session._id.toString(), 'live:session-ended', {
+      sessionId: session._id.toString(),
+    });
+  }
+
+  await Promise.all([
+    LiveSessionParticipant.deleteMany({ session: session._id }),
+    LiveSignal.deleteMany({ session: session._id }),
+    LiveSession.findByIdAndDelete(session._id),
+  ]);
+
+  return ApiResponse.success(res, { message: 'Live session deleted successfully' });
+});
+
 exports.listAdminLiveSessions = asyncHandler(async (_req, res) => {
   const sessions = await LiveSession.find()
     .populate('host', 'fullName mobile')

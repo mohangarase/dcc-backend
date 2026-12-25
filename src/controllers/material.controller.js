@@ -3,9 +3,12 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 
 const listStudyMaterials = asyncHandler(async (req, res) => {
-  const { categoryId, search } = req.query;
+  const { courseId, categoryId, search } = req.query;
   const filter = { isActive: true };
 
+  if (courseId) {
+    filter.courseId = courseId;
+  }
   if (categoryId) {
     filter.categoryId = categoryId;
   }
@@ -15,6 +18,7 @@ const listStudyMaterials = asyncHandler(async (req, res) => {
 
   const materials = await StudyMaterial.find(filter)
     .populate('categoryId', 'name slug icon colorHex')
+    .populate('courseId', 'title shortName code programType')
     .sort({ createdAt: -1 })
     .lean();
 

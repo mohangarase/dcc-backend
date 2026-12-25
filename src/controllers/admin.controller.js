@@ -20,6 +20,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { syncQuizTotals } = require('../services/scoring.service');
 const { notifyAllActiveStudents } = require('../services/notification.service');
+const { deleteStudentCascade } = require('../services/cleanup.service');
 const {
   buildResultsCsv,
   buildResultsExcelBuffer,
@@ -220,6 +221,11 @@ const createStudent = asyncHandler(async (req, res) => {
   });
 });
 
+const deleteStudent = asyncHandler(async (req, res) => {
+  await deleteStudentCascade(req.params.id);
+  return ApiResponse.success(res, { message: 'Student account and records deleted permanently' });
+});
+
 // ==================== CATEGORIES ====================
 const listCategories = asyncHandler(async (_req, res) => {
   const categories = await Category.find().sort({ order: 1, name: 1 }).lean();
@@ -269,15 +275,31 @@ const updateCategory = asyncHandler(async (req, res) => {
 });
 
 const deleteCategory = asyncHandler(async (req, res) => {
-  const quizCount = await Quiz.countDocuments({ categoryId: req.params.id });
-  if (quizCount > 0) {
-    throw new ApiError(400, 'Cannot delete category with existing quizzes');
-  }
-  const deleted = await Category.findByIdAndDelete(req.params.id);
-  if (!deleted) {
+  const category = await Category.findById(req.params.id);
+  if (!category) {
     throw new ApiError(404, 'Category not found');
   }
-  return ApiResponse.success(res, { message: 'Category deleted' });
+
+  const quizzes = await Quiz.find({ categoryId: category._id }).select('_id').lean();
+  const quizIds = quizzes.map((q) => q._id);
+  const materials = await StudyMaterial.find({ categoryId: category._id }).lean();
+  for (const m of materials) {
+    safeRemoveFile(m.fileUrl);
+  }
+
+  await Promise.all([
+    quizIds.length ? Question.deleteMany({ quizId: { $in: quizIds } }) : Promise.resolve(),
+    quizIds.length ? QuizAttempt.deleteMany({ quizId: { $in: quizIds } }) : Promise.resolve(),
+    quizIds.length ? Result.deleteMany({ quizId: { $in: quizIds } }) : Promise.resolve(),
+    Quiz.deleteMany({ categoryId: category._id }),
+    StudyMaterial.deleteMany({ categoryId: category._id }),
+    VideoLecture.deleteMany({ categoryId: category._id }),
+    Category.findByIdAndDelete(category._id),
+  ]);
+
+  return ApiResponse.success(res, {
+    message: 'Category and linked quizzes, materials & videos deleted',
+  });
 });
 
 // ==================== QUIZZES ====================
@@ -520,6 +542,17 @@ const listResults = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { data: results });
 });
 
+const deleteResult = asyncHandler(async (req, res) => {
+  const result = await Result.findByIdAndDelete(req.params.id);
+  if (!result) {
+    throw new ApiError(404, 'Result not found');
+  }
+  if (result.attemptId) {
+    await QuizAttempt.findByIdAndDelete(result.attemptId);
+  }
+  return ApiResponse.success(res, { message: 'Result deleted successfully' });
+});
+
 const exportResults = asyncHandler(async (req, res) => {
   const format = (req.query.format || 'csv').toLowerCase();
   const results = await queryFilteredResults(req.query);
@@ -543,10 +576,12 @@ const exportResults = asyncHandler(async (req, res) => {
 // ==================== STUDY MATERIALS ====================
 const listStudyMaterials = asyncHandler(async (req, res) => {
   const filter = {};
+  if (req.query.courseId) filter.courseId = req.query.courseId;
   if (req.query.categoryId) filter.categoryId = req.query.categoryId;
 
   const materials = await StudyMaterial.find(filter)
     .populate('categoryId', 'name colorHex')
+    .populate('courseId', 'title shortName code programType')
     .populate('uploadedBy', 'fullName')
     .sort({ createdAt: -1 })
     .lean();
@@ -559,17 +594,28 @@ const createStudyMaterial = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'PDF file is required');
   }
 
-  const { title, description, categoryId, isActive } = req.body;
+  const { title, description, categoryId, courseId, isActive } = req.body;
   const category = await Category.findById(categoryId);
   if (!category) {
     safeRemoveFile(`/uploads/materials/${req.file.filename}`);
     throw new ApiError(404, 'Selected category not found');
   }
 
+  let resolvedCourseId = null;
+  if (courseId && String(courseId).trim()) {
+    const course = await Course.findById(String(courseId).trim());
+    if (!course) {
+      safeRemoveFile(`/uploads/materials/${req.file.filename}`);
+      throw new ApiError(404, 'Selected course not found');
+    }
+    resolvedCourseId = course._id;
+  }
+
   const material = await StudyMaterial.create({
     title: title.trim(),
     description: description ? description.trim() : '',
     categoryId,
+    courseId: resolvedCourseId,
     fileUrl: `/uploads/materials/${req.file.filename}`,
     fileName: req.file.originalname,
     fileSizeBytes: req.file.size,
@@ -577,7 +623,9 @@ const createStudyMaterial = asyncHandler(async (req, res) => {
     isActive: isActive !== undefined ? Boolean(isActive) : true,
   });
 
-  const populated = await StudyMaterial.findById(material._id).populate('categoryId', 'name colorHex');
+  const populated = await StudyMaterial.findById(material._id)
+    .populate('categoryId', 'name colorHex')
+    .populate('courseId', 'title shortName code programType');
 
   return ApiResponse.success(res, {
     statusCode: 201,
@@ -593,11 +641,27 @@ const updateStudyMaterial = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Study material not found');
   }
 
-  const { title, description, categoryId, isActive } = req.body;
+  const { title, description, categoryId, courseId, isActive } = req.body;
   if (categoryId) {
     const category = await Category.findById(categoryId);
-    if (!category) throw new ApiError(404, 'Selected category not found');
+    if (!category) {
+      if (req.file) safeRemoveFile(`/uploads/materials/${req.file.filename}`);
+      throw new ApiError(404, 'Selected category not found');
+    }
     material.categoryId = categoryId;
+  }
+  if (courseId !== undefined) {
+    const rawCourseId = courseId ? String(courseId).trim() : '';
+    if (!rawCourseId) {
+      material.courseId = null;
+    } else {
+      const course = await Course.findById(rawCourseId);
+      if (!course) {
+        if (req.file) safeRemoveFile(`/uploads/materials/${req.file.filename}`);
+        throw new ApiError(404, 'Selected course not found');
+      }
+      material.courseId = course._id;
+    }
   }
   if (title !== undefined) material.title = title.trim();
   if (description !== undefined) material.description = description.trim();
@@ -611,7 +675,9 @@ const updateStudyMaterial = asyncHandler(async (req, res) => {
   }
 
   await material.save();
-  const populated = await StudyMaterial.findById(material._id).populate('categoryId', 'name colorHex');
+  const populated = await StudyMaterial.findById(material._id)
+    .populate('categoryId', 'name colorHex')
+    .populate('courseId', 'title shortName code programType');
 
   return ApiResponse.success(res, {
     message: 'Study material updated successfully',
@@ -785,6 +851,14 @@ const listTypingResults = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { data: results });
 });
 
+const deleteTypingResult = asyncHandler(async (req, res) => {
+  const deleted = await TypingResult.findByIdAndDelete(req.params.id);
+  if (!deleted) {
+    throw new ApiError(404, 'Typing report not found');
+  }
+  return ApiResponse.success(res, { message: 'Typing report deleted successfully' });
+});
+
 const exportTypingResults = asyncHandler(async (req, res) => {
   const format = (req.query.format || 'csv').toLowerCase();
   const results = await queryFilteredTypingResults(req.query);
@@ -809,6 +883,7 @@ module.exports = {
   getAdminDashboard,
   listStudents,
   createStudent,
+  deleteStudent,
   getStudentDetails,
   updateStudentStatus,
   listCategories,
@@ -825,6 +900,7 @@ module.exports = {
   updateQuestion,
   deleteQuestion,
   listResults,
+  deleteResult,
   exportResults,
   listStudyMaterials,
   createStudyMaterial,
@@ -839,5 +915,6 @@ module.exports = {
   updateTypingParagraph,
   deleteTypingParagraph,
   listTypingResults,
+  deleteTypingResult,
   exportTypingResults,
 };

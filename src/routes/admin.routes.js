@@ -36,6 +36,7 @@ router.patch(
   validateRequest,
   adminController.updateStudentStatus
 );
+router.delete('/students/:id', adminController.deleteStudent);
 
 // Categories
 router.get('/categories', adminController.listCategories);
@@ -86,6 +87,7 @@ router.delete('/quizzes/:id/questions/:questionId', adminController.deleteQuesti
 
 // Results & Export
 router.get('/results', adminController.listResults);
+router.delete('/results/:id', adminController.deleteResult);
 router.get('/results/export', adminController.exportResults);
 
 // Study Materials
@@ -134,6 +136,7 @@ router.post(
 router.put('/typing/paragraphs/:id', adminController.updateTypingParagraph);
 router.delete('/typing/paragraphs/:id', adminController.deleteTypingParagraph);
 router.get('/typing/results', adminController.listTypingResults);
+router.delete('/typing/results/:id', adminController.deleteTypingResult);
 router.get('/typing/results/export', adminController.exportTypingResults);
 
 // Live Classroom (WebRTC)
@@ -147,6 +150,7 @@ router.post(
 router.post('/live-sessions/:id/stop', liveSessionController.stopLiveSession);
 router.patch('/live-sessions/:id/media-state', liveSessionController.updateMediaState);
 router.get('/live-sessions/:id/participants', liveSessionController.getSessionParticipants);
+router.delete('/live-sessions/:id', liveSessionController.deleteLiveSession);
 
 // YouTube Video Lectures (Category-wise)
 router.get('/videos', videoController.adminListVideos);
@@ -217,5 +221,6 @@ router.patch(
   validateRequest,
   instituteController.adminUpdateAdmissionStatus
 );
+router.delete('/admissions/:id', instituteController.adminDeleteAdmission);
 
 module.exports = router;

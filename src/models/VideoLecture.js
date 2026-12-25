@@ -20,6 +20,12 @@ const videoLectureSchema = new mongoose.Schema(
       required: [true, 'Category is required'],
       index: true,
     },
+    courseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Course',
+      default: null,
+      index: true,
+    },
     youtubeUrl: {
       type: String,
       required: [true, 'YouTube video URL is required'],
@@ -57,6 +63,6 @@ const videoLectureSchema = new mongoose.Schema(
   }
 );
 
-videoLectureSchema.index({ isActive: 1, categoryId: 1, createdAt: -1 });
+videoLectureSchema.index({ isActive: 1, courseId: 1, categoryId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('VideoLecture', videoLectureSchema);

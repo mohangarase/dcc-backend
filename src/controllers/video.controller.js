@@ -1,5 +1,6 @@
 const VideoLecture = require('../models/VideoLecture');
 const Category = require('../models/Category');
+const Course = require('../models/Course');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
@@ -35,11 +36,14 @@ function extractYoutubeId(rawUrl) {
   return null;
 }
 
-// Student endpoint: list active videos filtered optionally by categoryId or search
+// Student endpoint: list active videos filtered optionally by courseId, categoryId, or search
 exports.listVideos = asyncHandler(async (req, res) => {
-  const { categoryId, search } = req.query;
+  const { courseId, categoryId, search } = req.query;
   const filter = { isActive: true };
 
+  if (courseId) {
+    filter.courseId = courseId;
+  }
   if (categoryId) {
     filter.categoryId = categoryId;
   }
@@ -50,6 +54,7 @@ exports.listVideos = asyncHandler(async (req, res) => {
 
   const videos = await VideoLecture.find(filter)
     .populate('categoryId', 'name icon colorHex')
+    .populate('courseId', 'title shortName code programType')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -59,12 +64,16 @@ exports.listVideos = asyncHandler(async (req, res) => {
 // Admin endpoint: list all videos
 exports.adminListVideos = asyncHandler(async (req, res) => {
   const filter = {};
+  if (req.query.courseId) {
+    filter.courseId = req.query.courseId;
+  }
   if (req.query.categoryId) {
     filter.categoryId = req.query.categoryId;
   }
 
   const videos = await VideoLecture.find(filter)
     .populate('categoryId', 'name icon colorHex')
+    .populate('courseId', 'title shortName code programType')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -73,11 +82,20 @@ exports.adminListVideos = asyncHandler(async (req, res) => {
 
 // Admin endpoint: create video lecture
 exports.adminCreateVideo = asyncHandler(async (req, res) => {
-  const { title, description, categoryId, youtubeUrl, durationLabel, isActive } = req.body;
+  const { title, description, categoryId, courseId, youtubeUrl, durationLabel, isActive } = req.body;
 
   const category = await Category.findById(categoryId);
   if (!category) {
     throw new ApiError(404, 'Selected category not found');
+  }
+
+  let resolvedCourseId = null;
+  if (courseId && String(courseId).trim()) {
+    const course = await Course.findById(String(courseId).trim());
+    if (!course) {
+      throw new ApiError(404, 'Selected course not found');
+    }
+    resolvedCourseId = course._id;
   }
 
   const youtubeId = extractYoutubeId(youtubeUrl);
@@ -89,6 +107,7 @@ exports.adminCreateVideo = asyncHandler(async (req, res) => {
     title: title.trim(),
     description: (description || '').trim(),
     categoryId: category._id,
+    courseId: resolvedCourseId,
     youtubeUrl: youtubeUrl.trim(),
     youtubeId,
     thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`,
@@ -97,7 +116,10 @@ exports.adminCreateVideo = asyncHandler(async (req, res) => {
     isActive: isActive !== false,
   });
 
-  await video.populate('categoryId', 'name icon colorHex');
+  await video.populate([
+    { path: 'categoryId', select: 'name icon colorHex' },
+    { path: 'courseId', select: 'title shortName code programType' },
+  ]);
 
   return ApiResponse.success(res, {
     statusCode: 201,
@@ -132,6 +154,18 @@ exports.adminUpdateVideo = asyncHandler(async (req, res) => {
     }
     video.categoryId = category._id;
   }
+  if (req.body.courseId !== undefined) {
+    const rawCourseId = req.body.courseId ? String(req.body.courseId).trim() : '';
+    if (!rawCourseId) {
+      video.courseId = null;
+    } else {
+      const course = await Course.findById(rawCourseId);
+      if (!course) {
+        throw new ApiError(404, 'Selected course not found');
+      }
+      video.courseId = course._id;
+    }
+  }
   if (req.body.youtubeUrl !== undefined) {
     const youtubeId = extractYoutubeId(req.body.youtubeUrl);
     if (!youtubeId) {
@@ -143,7 +177,10 @@ exports.adminUpdateVideo = asyncHandler(async (req, res) => {
   }
 
   await video.save();
-  await video.populate('categoryId', 'name icon colorHex');
+  await video.populate([
+    { path: 'categoryId', select: 'name icon colorHex' },
+    { path: 'courseId', select: 'title shortName code programType' },
+  ]);
 
   return ApiResponse.success(res, {
     message: 'Video lecture updated successfully',

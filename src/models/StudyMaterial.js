@@ -18,6 +18,12 @@ const studyMaterialSchema = new mongoose.Schema(
       ref: 'Category',
       required: [true, 'Category is required'],
     },
+    courseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Course',
+      default: null,
+      index: true,
+    },
     fileUrl: {
       type: String,
       required: true,
@@ -46,6 +52,6 @@ const studyMaterialSchema = new mongoose.Schema(
   }
 );
 
-studyMaterialSchema.index({ isActive: 1, categoryId: 1, createdAt: -1 });
+studyMaterialSchema.index({ isActive: 1, courseId: 1, categoryId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('StudyMaterial', studyMaterialSchema);

@@ -6,6 +6,8 @@ const Batch = require('../models/Batch');
 const Admission = require('../models/Admission');
 const Enrollment = require('../models/Enrollment');
 const User = require('../models/User');
+const VideoLecture = require('../models/VideoLecture');
+const StudyMaterial = require('../models/StudyMaterial');
 const { notifyUser } = require('../services/notification.service');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -434,15 +436,23 @@ exports.adminUpdateCourse = asyncHandler(async (req, res) => {
 });
 
 exports.adminDeleteCourse = asyncHandler(async (req, res) => {
-  const batchCount = await Batch.countDocuments({ courseId: req.params.id });
-  if (batchCount > 0) {
-    throw new ApiError(400, 'Delete or reassign linked batches before deleting this course');
-  }
-  const deleted = await Course.findByIdAndDelete(req.params.id);
-  if (!deleted) {
+  const course = await Course.findById(req.params.id);
+  if (!course) {
     throw new ApiError(404, 'Course not found');
   }
-  return ApiResponse.success(res, { message: 'Course deleted successfully' });
+
+  await Promise.all([
+    Enrollment.deleteMany({ courseId: course._id }),
+    Admission.deleteMany({ courseId: course._id }),
+    Batch.deleteMany({ courseId: course._id }),
+    VideoLecture.updateMany({ courseId: course._id }, { $set: { courseId: null } }),
+    StudyMaterial.updateMany({ courseId: course._id }, { $set: { courseId: null } }),
+    Course.findByIdAndDelete(course._id),
+  ]);
+
+  return ApiResponse.success(res, {
+    message: 'Course and all linked batches, admissions & enrollments deleted',
+  });
 });
 
 exports.adminListBatches = asyncHandler(async (req, res) => {
@@ -540,15 +550,44 @@ exports.adminUpdateBatch = asyncHandler(async (req, res) => {
 });
 
 exports.adminDeleteBatch = asyncHandler(async (req, res) => {
-  const enrollments = await Enrollment.countDocuments({ batchId: req.params.id });
-  if (enrollments > 0) {
-    throw new ApiError(400, 'Cannot delete a batch with enrolled students. Mark it cancelled or completed instead.');
-  }
-  const deleted = await Batch.findByIdAndDelete(req.params.id);
-  if (!deleted) {
+  const batch = await Batch.findById(req.params.id);
+  if (!batch) {
     throw new ApiError(404, 'Batch not found');
   }
-  return ApiResponse.success(res, { message: 'Batch deleted successfully' });
+
+  await Promise.all([
+    Enrollment.deleteMany({ batchId: batch._id }),
+    Admission.deleteMany({ batchId: batch._id }),
+    Batch.findByIdAndDelete(batch._id),
+  ]);
+
+  return ApiResponse.success(res, { message: 'Batch and linked enrollments deleted successfully' });
+});
+
+exports.adminDeleteAdmission = asyncHandler(async (req, res) => {
+  const admission = await Admission.findById(req.params.id);
+  if (!admission) {
+    throw new ApiError(404, 'Admission application not found');
+  }
+
+  const enrollment = await Enrollment.findOne({ admissionId: admission._id });
+  if (enrollment) {
+    if (enrollment.status === 'active') {
+      const batch = await Batch.findById(admission.batchId);
+      if (batch) {
+        batch.enrolledCount = Math.max(0, (batch.enrolledCount || 0) - 1);
+        if (batch.status === 'full' && batch.enrolledCount < batch.maxCapacity) {
+          batch.status = 'active';
+        }
+        await batch.save();
+      }
+    }
+    await Enrollment.findByIdAndDelete(enrollment._id);
+  }
+
+  await Admission.findByIdAndDelete(admission._id);
+
+  return ApiResponse.success(res, { message: 'Admission application deleted successfully' });
 });
 
 exports.adminListAdmissions = asyncHandler(async (req, res) => {
@@ -618,8 +657,13 @@ exports.adminUpdateAdmissionStatus = asyncHandler(async (req, res) => {
       batchId: batch._id,
     });
     if (!enrollment) {
-      const totalEnrollments = await Enrollment.countDocuments();
-      const rollNumber = `DCC-${String(new Date().getFullYear()).slice(-2)}-${String(totalEnrollments + 1).padStart(4, '0')}`;
+      let seq = (await Enrollment.countDocuments()) + 1;
+      const yr = String(new Date().getFullYear()).slice(-2);
+      let rollNumber = `DCC-${yr}-${String(seq).padStart(4, '0')}`;
+      while (await Enrollment.exists({ rollNumber })) {
+        seq += 1;
+        rollNumber = `DCC-${yr}-${String(seq).padStart(4, '0')}`;
+      }
       enrollment = await Enrollment.create({
         centerId: admission.centerId,
         studentId: studentUser._id,

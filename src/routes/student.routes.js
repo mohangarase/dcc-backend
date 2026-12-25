@@ -38,4 +38,11 @@ router.put(
   studentController.changePassword
 );
 
+router.delete(
+  '/account',
+  [body('password').notEmpty().withMessage('Password confirmation is required')],
+  validateRequest,
+  studentController.deleteMyAccount
+);
+
 module.exports = router;

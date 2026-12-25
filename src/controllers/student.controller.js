@@ -3,6 +3,7 @@ const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { deleteStudentCascade } = require('../services/cleanup.service');
 
 const getProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id);
@@ -74,8 +75,32 @@ const changePassword = asyncHandler(async (req, res) => {
   });
 });
 
+const deleteMyAccount = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'student') {
+    throw new ApiError(403, 'Only student accounts can self-delete via this endpoint');
+  }
+
+  const { password } = req.body;
+  const user = await User.findById(req.user.id).select('+passwordHash');
+  if (!user) {
+    throw new ApiError(404, 'Account not found');
+  }
+
+  const isMatch = await bcrypt.compare(password, user.passwordHash);
+  if (!isMatch) {
+    throw new ApiError(400, 'Incorrect password. Account deletion cancelled.');
+  }
+
+  await deleteStudentCascade(user._id);
+
+  return ApiResponse.success(res, {
+    message: 'Your account and associated records have been permanently deleted',
+  });
+});
+
 module.exports = {
   getProfile,
   updateProfile,
   changePassword,
+  deleteMyAccount,
 };
