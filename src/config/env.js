@@ -9,7 +9,7 @@ const env = {
   mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/dcc_db',
   useInMemoryDb: process.env.USE_IN_MEMORY_DB === 'true',
   jwtSecret: process.env.JWT_SECRET || 'dcc_dev_jwt_secret_key_change_in_prod',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '3650d',
   corsOrigins: (
     process.env.CORS_ORIGIN ||
     'http://localhost:5173,http://localhost:5174,https://dhakshita-computer-center.vercel.app,https://dhakshita-computer-center-admin.vercel.app'

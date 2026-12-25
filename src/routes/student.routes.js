@@ -1,6 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const studentController = require('../controllers/student.controller');
+const instituteController = require('../controllers/institute.controller');
 const verifyJWT = require('../middlewares/auth.middleware');
 const validateRequest = require('../middlewares/validate.middleware');
 const { uploadAvatarImage } = require('../config/multer');
@@ -10,6 +11,7 @@ const router = express.Router();
 router.use(verifyJWT);
 
 router.get('/profile', studentController.getProfile);
+router.get('/my-academics', instituteController.getMyAcademics);
 router.put(
   '/profile',
   uploadAvatarImage.single('profilePhoto'),

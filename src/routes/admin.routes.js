@@ -2,6 +2,9 @@ const express = require('express');
 const { body } = require('express-validator');
 const adminController = require('../controllers/admin.controller');
 const liveSessionController = require('../controllers/liveSession.controller');
+const videoController = require('../controllers/video.controller');
+const settingsController = require('../controllers/settings.controller');
+const instituteController = require('../controllers/institute.controller');
 const verifyJWT = require('../middlewares/auth.middleware');
 const requireRole = require('../middlewares/role.middleware');
 const validateRequest = require('../middlewares/validate.middleware');
@@ -144,5 +147,75 @@ router.post(
 router.post('/live-sessions/:id/stop', liveSessionController.stopLiveSession);
 router.patch('/live-sessions/:id/media-state', liveSessionController.updateMediaState);
 router.get('/live-sessions/:id/participants', liveSessionController.getSessionParticipants);
+
+// YouTube Video Lectures (Category-wise)
+router.get('/videos', videoController.adminListVideos);
+router.post(
+  '/videos',
+  [
+    body('title').trim().notEmpty().withMessage('Video title is required'),
+    body('categoryId').trim().notEmpty().withMessage('Category is required'),
+    body('youtubeUrl').trim().notEmpty().withMessage('YouTube video URL is required'),
+  ],
+  validateRequest,
+  videoController.adminCreateVideo
+);
+router.put('/videos/:id', videoController.adminUpdateVideo);
+router.delete('/videos/:id', videoController.adminDeleteVideo);
+
+// Center Contact & Support Settings
+router.get('/settings', settingsController.getPublicSettings);
+router.put(
+  '/settings',
+  [
+    body('callNumber').trim().notEmpty().withMessage('Call number is required'),
+    body('whatsappNumber').trim().notEmpty().withMessage('WhatsApp number is required'),
+  ],
+  validateRequest,
+  settingsController.adminUpdateSettings
+);
+
+// Courses (MP CPCT, DCA, PGDCA & Configurable Programs)
+router.get('/courses', instituteController.adminListCourses);
+router.post(
+  '/courses',
+  [
+    body('title').trim().notEmpty().withMessage('Course title is required'),
+    body('durationLabel').trim().notEmpty().withMessage('Duration is required'),
+  ],
+  validateRequest,
+  instituteController.adminCreateCourse
+);
+router.put('/courses/:id', instituteController.adminUpdateCourse);
+router.delete('/courses/:id', instituteController.adminDeleteCourse);
+
+// Batches & Seat Capacity
+router.get('/batches', instituteController.adminListBatches);
+router.post(
+  '/batches',
+  [
+    body('courseId').trim().notEmpty().withMessage('Course is required'),
+    body('name').trim().notEmpty().withMessage('Batch name is required'),
+    body('startDate').notEmpty().withMessage('Start date is required'),
+    body('timing').trim().notEmpty().withMessage('Timing is required'),
+  ],
+  validateRequest,
+  instituteController.adminCreateBatch
+);
+router.put('/batches/:id', instituteController.adminUpdateBatch);
+router.delete('/batches/:id', instituteController.adminDeleteBatch);
+
+// Online Admissions Review & Approval
+router.get('/admissions', instituteController.adminListAdmissions);
+router.patch(
+  '/admissions/:id/status',
+  [
+    body('status')
+      .isIn(['pending', 'under_review', 'approved', 'rejected', 'cancelled'])
+      .withMessage('Invalid admission status'),
+  ],
+  validateRequest,
+  instituteController.adminUpdateAdmissionStatus
+);
 
 module.exports = router;

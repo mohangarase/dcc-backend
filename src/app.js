@@ -6,6 +6,7 @@ const env = require('./config/env');
 const { uploadsRoot } = require('./config/multer');
 const verifyJWT = require('./middlewares/auth.middleware');
 const quizController = require('./controllers/quiz.controller');
+const settingsController = require('./controllers/settings.controller');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
 
 const authRoutes = require('./routes/auth.routes');
@@ -17,6 +18,8 @@ const announcementRoutes = require('./routes/announcement.routes');
 const notificationRoutes = require('./routes/notification.routes');
 const typingRoutes = require('./routes/typing.routes');
 const liveSessionRoutes = require('./routes/liveSession.routes');
+const videoRoutes = require('./routes/video.routes');
+const publicRoutes = require('./routes/public.routes');
 const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
@@ -71,6 +74,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 app.get('/api/categories', verifyJWT, quizController.listCategories);
 app.get('/api/leaderboard', verifyJWT, quizController.getGlobalLeaderboard);
+app.get('/api/settings', settingsController.getPublicSettings);
+app.use('/api/public', publicRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/results', resultRoutes);
 app.use('/api/study-materials', materialRoutes);
@@ -78,6 +83,7 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/typing', typingRoutes);
 app.use('/api/live-sessions', liveSessionRoutes);
+app.use('/api/videos', videoRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);

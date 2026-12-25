@@ -10,8 +10,9 @@ const uploadsRoot = isServerless
   : path.resolve(__dirname, '../../uploads');
 const materialsDir = path.join(uploadsRoot, 'materials');
 const avatarsDir = path.join(uploadsRoot, 'avatars');
+const admissionsDir = path.join(uploadsRoot, 'admissions');
 
-[materialsDir, avatarsDir].forEach((dir) => {
+[materialsDir, avatarsDir, admissionsDir].forEach((dir) => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -53,4 +54,20 @@ const uploadAvatarImage = multer({
   },
 });
 
-module.exports = { uploadMaterialPdf, uploadAvatarImage, uploadsRoot };
+const uploadAdmissionFiles = multer({
+  storage: createDiskStorage(admissionsDir, 'admission'),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (
+      allowedMimes.includes(file.mimetype) ||
+      ['.jpg', '.jpeg', '.png', '.webp', '.pdf'].includes(ext)
+    ) {
+      return cb(null, true);
+    }
+    return cb(new ApiError(400, 'Only JPG, PNG, WEBP images or PDF documents are allowed'));
+  },
+});
+
+module.exports = { uploadMaterialPdf, uploadAvatarImage, uploadAdmissionFiles, uploadsRoot };

@@ -8,14 +8,14 @@ const asyncHandler = require('../utils/asyncHandler');
 const { generateOtpForUser, verifyUserOtp, OTP_TTL_MINUTES } = require('../services/otp.service');
 
 function signAuthToken(user) {
-  return jwt.sign(
-    {
-      sub: user._id.toString(),
-      role: user.role,
-    },
-    env.jwtSecret,
-    { expiresIn: env.jwtExpiresIn }
-  );
+  const payload = {
+    sub: user._id.toString(),
+    role: user.role,
+  };
+  if (env.jwtExpiresIn === 'never' || env.jwtExpiresIn === 'none') {
+    return jwt.sign(payload, env.jwtSecret);
+  }
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
 }
 
 function sanitizeUser(user) {
@@ -137,9 +137,30 @@ const resetPassword = asyncHandler(async (req, res) => {
   });
 });
 
+const refreshSession = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    throw new ApiError(401, 'User account not found');
+  }
+  if (!user.isActive) {
+    throw new ApiError(403, 'Your account has been deactivated. Contact DCC administration.');
+  }
+
+  const token = signAuthToken(user);
+
+  return ApiResponse.success(res, {
+    message: 'Session active',
+    data: {
+      token,
+      user: sanitizeUser(user),
+    },
+  });
+});
+
 module.exports = {
   register,
   login,
   forgotPassword,
   resetPassword,
+  refreshSession,
 };
