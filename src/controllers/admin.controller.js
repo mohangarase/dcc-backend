@@ -11,6 +11,10 @@ const StudyMaterial = require('../models/StudyMaterial');
 const Announcement = require('../models/Announcement');
 const TypingParagraph = require('../models/TypingParagraph');
 const TypingResult = require('../models/TypingResult');
+const Course = require('../models/Course');
+const Batch = require('../models/Batch');
+const Admission = require('../models/Admission');
+const VideoLecture = require('../models/VideoLecture');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
@@ -52,6 +56,10 @@ const getAdminDashboard = asyncHandler(async (_req, res) => {
     passedResults,
     totalMaterials,
     totalAnnouncements,
+    totalCourses,
+    activeBatchDocs,
+    pendingAdmissions,
+    totalVideos,
     recentResults,
   ] = await Promise.all([
     User.countDocuments({ role: 'student' }),
@@ -62,6 +70,10 @@ const getAdminDashboard = asyncHandler(async (_req, res) => {
     Result.countDocuments({ isPassed: true }),
     StudyMaterial.countDocuments(),
     Announcement.countDocuments({ isActive: true }),
+    Course.countDocuments({ isPublished: true }),
+    Batch.find({ status: { $in: ['upcoming', 'active'] } }).select('maxCapacity enrolledCount').lean(),
+    Admission.countDocuments({ status: { $in: ['pending', 'under_review'] } }),
+    VideoLecture.countDocuments({ isActive: true }),
     Result.find()
       .populate('studentId', 'fullName mobile')
       .populate('quizId', 'title totalMarks')
@@ -71,6 +83,11 @@ const getAdminDashboard = asyncHandler(async (_req, res) => {
       .lean(),
   ]);
 
+  const activeBatches = activeBatchDocs.length;
+  const availableSeats = activeBatchDocs.reduce(
+    (sum, b) => sum + Math.max(0, (b.maxCapacity || 0) - (b.enrolledCount || 0)),
+    0
+  );
   const passRate = totalResults > 0 ? Number(((passedResults / totalResults) * 100).toFixed(1)) : 0;
 
   return ApiResponse.success(res, {
@@ -84,6 +101,11 @@ const getAdminDashboard = asyncHandler(async (_req, res) => {
         passRate,
         totalMaterials,
         totalAnnouncements,
+        totalCourses,
+        activeBatches,
+        availableSeats,
+        pendingAdmissions,
+        totalVideos,
       },
       recentResults,
     },

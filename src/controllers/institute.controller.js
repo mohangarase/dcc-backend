@@ -360,6 +360,14 @@ exports.adminCreateCourse = asyncHandler(async (req, res) => {
     .replace(/[^A-Z0-9_]+/g, '_');
   const slug = slugifyCourse(req.body.slug || title);
 
+  const duplicate = await Course.findOne({
+    centerId: center._id,
+    $or: [{ code: cleanCode }, { slug }],
+  });
+  if (duplicate) {
+    throw new ApiError(409, 'A course with this code or slug already exists');
+  }
+
   const course = await Course.create({
     centerId: center._id,
     code: cleanCode,
@@ -462,13 +470,19 @@ exports.adminCreateBatch = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Course not found');
   }
 
+  const parsedStart = new Date(startDate);
+  const parsedEnd = endDate ? new Date(endDate) : null;
+  if (parsedEnd && parsedEnd < parsedStart) {
+    throw new ApiError(400, 'Batch end date cannot be earlier than start date');
+  }
+
   const batch = await Batch.create({
     centerId: center._id,
     courseId: course._id,
     name: name.trim(),
     code: String(code || `${course.shortName}-${Date.now().toString().slice(-3)}`).trim().toUpperCase(),
-    startDate: new Date(startDate),
-    endDate: endDate ? new Date(endDate) : null,
+    startDate: parsedStart,
+    endDate: parsedEnd,
     timing: timing.trim(),
     daysOfWeek: (daysOfWeek || 'Mon - Sat').trim(),
     maxCapacity: Number(maxCapacity || 30),
@@ -499,6 +513,9 @@ exports.adminUpdateBatch = asyncHandler(async (req, res) => {
   if (req.body.courseId) batch.courseId = req.body.courseId;
   if (req.body.startDate) batch.startDate = new Date(req.body.startDate);
   if (req.body.endDate !== undefined) batch.endDate = req.body.endDate ? new Date(req.body.endDate) : null;
+  if (batch.endDate && batch.startDate && batch.endDate < batch.startDate) {
+    throw new ApiError(400, 'Batch end date cannot be earlier than start date');
+  }
   if (req.body.maxCapacity !== undefined) {
     const cap = Number(req.body.maxCapacity);
     if (cap < batch.enrolledCount) {
@@ -629,6 +646,21 @@ exports.adminUpdateAdmissionStatus = asyncHandler(async (req, res) => {
       type: 'announcement',
       referenceId: admission._id,
     });
+  } else if (prevStatus === 'approved' && ['rejected', 'cancelled'].includes(status)) {
+    const enrollment = await Enrollment.findOne({ admissionId: admission._id, status: 'active' });
+    if (enrollment) {
+      enrollment.status = 'dropped';
+      await enrollment.save();
+
+      const batch = await Batch.findById(admission.batchId);
+      if (batch) {
+        batch.enrolledCount = Math.max(0, (batch.enrolledCount || 0) - 1);
+        if (batch.status === 'full' && batch.enrolledCount < batch.maxCapacity) {
+          batch.status = 'active';
+        }
+        await batch.save();
+      }
+    }
   }
 
   admission.status = status;
